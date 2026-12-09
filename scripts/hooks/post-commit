@@ -1,0 +1,9 @@
+#!/bin/sh
+# Ejercicio 5.6: reindexa el RAG después de cada commit si cambiaron archivos .py, .md o .sql.
+# Instalar (los hooks no se versionan):
+#   cp scripts/hooks/post-commit .git/hooks/ && chmod +x .git/hooks/post-commit
+cambios=$(git diff-tree --no-commit-id --name-only -r HEAD | grep -E '\.(py|md|sql)$')
+if [ -n "$cambios" ]; then
+    echo "post-commit: reindexando el RAG (cambiaron: $(echo "$cambios" | tr '\n' ' '))"
+    poetry run python rag/indexar.py || echo "post-commit: no se pudo reindexar (¿instalaste --with rag?)"
+fi
