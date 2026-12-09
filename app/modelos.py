@@ -14,6 +14,12 @@ class Producto(BaseModel):
     stock: int
 
 
+class Disponibilidad(BaseModel):
+    """Respuesta de GET /productos/{id}/disponible: ¿alcanza el stock para la cantidad pedida?"""
+    disponible: bool
+    stock: int
+
+
 class ItemPedido(BaseModel):
     producto_id: int
     cantidad: int = Field(gt=0, le=20)

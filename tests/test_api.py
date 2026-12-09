@@ -117,3 +117,28 @@ def test_historial_de_cliente(cliente):
 
 def test_historial_cliente_inexistente(cliente):
     assert cliente.get("/clientes/999/pedidos").status_code == 404
+
+
+# --- Disponibilidad de un producto ---------------------------------------------------------
+# La torta (id 8) tiene 20 unidades: es el producto con menos stock según cafe-db.
+
+@pytest.mark.parametrize("cantidad, esperado", [(1, True), (20, True), (21, False)])
+def test_disponible_segun_stock(cliente, cantidad, esperado):
+    r = cliente.get("/productos/8/disponible", params={"cantidad": cantidad})
+    assert r.status_code == 200
+    assert r.json() == {"disponible": esperado, "stock": 20}
+
+
+def test_disponible_refleja_pedidos(cliente):
+    _nuevo_pedido(cliente, producto_id=8, cantidad=15)
+    r = cliente.get("/productos/8/disponible", params={"cantidad": 6})
+    assert r.json() == {"disponible": False, "stock": 5}
+
+
+def test_disponible_producto_inexistente(cliente):
+    assert cliente.get("/productos/999/disponible", params={"cantidad": 1}).status_code == 404
+
+
+@pytest.mark.parametrize("params", [{"cantidad": 0}, {"cantidad": -3}, {"cantidad": "x"}, {}])
+def test_disponible_cantidad_invalida_es_422(cliente, params):
+    assert cliente.get("/productos/8/disponible", params=params).status_code == 422

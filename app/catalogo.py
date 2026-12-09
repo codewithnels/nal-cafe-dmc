@@ -1,8 +1,10 @@
 """Contexto CATÁLOGO: productos y categorías. Solo lee sus propias tablas."""
-from fastapi import APIRouter, HTTPException
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query
 
 from app.db import Conexion
-from app.modelos import Producto
+from app.modelos import Disponibilidad, Producto
 
 router = APIRouter(prefix="/productos", tags=["catálogo"])
 
@@ -28,3 +30,16 @@ def obtener_producto(producto_id: int, con: Conexion):
     if fila is None:
         raise HTTPException(status_code=404, detail="Producto no encontrado")
     return dict(fila)
+
+
+@router.get("/{producto_id}/disponible", response_model=Disponibilidad)
+def producto_disponible(
+    producto_id: int, con: Conexion, cantidad: Annotated[int, Query(gt=0)]
+):
+    """Indica si hay stock suficiente para `cantidad` unidades del producto (no lo reserva)."""
+    fila = con.execute(
+        "SELECT stock FROM productos WHERE id = ? AND activo = 1", (producto_id,)
+    ).fetchone()
+    if fila is None:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+    return {"disponible": fila["stock"] >= cantidad, "stock": fila["stock"]}
