@@ -1,4 +1,6 @@
 """Contexto PEDIDOS: crea pedidos validando stock y calculando el total."""
+import sqlite3
+
 from fastapi import APIRouter, HTTPException
 
 from app.db import Conexion
@@ -21,6 +23,7 @@ def crear_pedido(datos: PedidoNuevo, con: Conexion):
         raise HTTPException(status_code=404, detail="Cliente no encontrado")
     total = 0.0
     lineas = []
+    pedido_por_producto: dict[int, int] = {}  # varias líneas del mismo producto suman contra su stock
     for item in datos.items:
         prod = con.execute(
             "SELECT id, precio, stock FROM productos WHERE id = ? AND activo = 1",
@@ -28,19 +31,25 @@ def crear_pedido(datos: PedidoNuevo, con: Conexion):
         ).fetchone()
         if prod is None:
             raise HTTPException(status_code=404, detail=f"Producto {item.producto_id} no existe")
-        if prod["stock"] < item.cantidad:
+        pedido_por_producto[item.producto_id] = pedido_por_producto.get(item.producto_id, 0) + item.cantidad
+        if prod["stock"] < pedido_por_producto[item.producto_id]:
             raise HTTPException(status_code=409, detail=f"Stock insuficiente para producto {item.producto_id}")
         total += prod["precio"] * item.cantidad
         lineas.append((item.producto_id, item.cantidad, prod["precio"]))
-    with con:  # transacción: todo o nada
-        cur = con.execute("INSERT INTO pedidos(cliente_id, total) VALUES (?, ?)",
-                          (datos.cliente_id, round(total, 2)))
-        pedido_id = cur.lastrowid
-        for producto_id, cantidad, precio in lineas:
-            con.execute(
-                "INSERT INTO detalle_pedido(pedido_id, producto_id, cantidad, precio_unitario)"
-                " VALUES (?,?,?,?)", (pedido_id, producto_id, cantidad, precio))
-            con.execute("UPDATE productos SET stock = stock - ? WHERE id = ?", (cantidad, producto_id))
+    try:
+        with con:  # transacción: todo o nada
+            cur = con.execute("INSERT INTO pedidos(cliente_id, total) VALUES (?, ?)",
+                              (datos.cliente_id, round(total, 2)))
+            pedido_id = cur.lastrowid
+            for producto_id, cantidad, precio in lineas:
+                con.execute(
+                    "INSERT INTO detalle_pedido(pedido_id, producto_id, cantidad, precio_unitario)"
+                    " VALUES (?,?,?,?)", (pedido_id, producto_id, cantidad, precio))
+                con.execute("UPDATE productos SET stock = stock - ? WHERE id = ?", (cantidad, producto_id))
+    except sqlite3.IntegrityError as e:
+        # Última barrera: si otro pedido simultáneo consumió el stock, el CHECK (stock >= 0)
+        # revierte la transacción; respondemos 409 en lugar de un 500.
+        raise HTTPException(status_code=409, detail="Stock insuficiente (cambió durante el pedido)") from e
     return {"id": pedido_id, "cliente_id": datos.cliente_id, "estado": "pendiente",
             "total": round(total, 2)}
 

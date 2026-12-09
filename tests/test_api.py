@@ -142,3 +142,14 @@ def test_disponible_producto_inexistente(cliente):
 @pytest.mark.parametrize("params", [{"cantidad": 0}, {"cantidad": -3}, {"cantidad": "x"}, {}])
 def test_disponible_cantidad_invalida_es_422(cliente, params):
     assert cliente.get("/productos/8/disponible", params=params).status_code == 422
+
+
+# --- Regresión: dos líneas del mismo producto que juntas superan el stock -----------------
+# Antes devolvía 500 (el CHECK stock >= 0 de la base frenaba el UPDATE). Debe ser 409 y no tocar nada.
+
+def test_lineas_repetidas_que_superan_stock_son_409(cliente):
+    r = cliente.post("/pedidos", json={"cliente_id": 1, "items": [
+        {"producto_id": 8, "cantidad": 15}, {"producto_id": 8, "cantidad": 15}]})
+    assert r.status_code == 409
+    assert cliente.get("/productos/8").json()["stock"] == 20  # la transacción no dejó nada a medias
+    assert len(cliente.get("/clientes/1/pedidos").json()) == 2  # no se creó un pedido nuevo
