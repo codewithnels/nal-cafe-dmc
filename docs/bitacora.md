@@ -2,8 +2,9 @@
 
 > **Cómo leer esta bitácora.** El repositorio se consolidó el **2026-12-09** siguiendo paso a paso los
 > talleres de las 5 sesiones (17/11, 19/11, 24/11, 01/12 y 03/12) con Claude Code como agente.
-> Las evidencias son **salidas reales de los comandos** de ese día, copiadas como texto. Donde dice
-> 📸 hay que pegar la captura de pantalla correspondiente.
+> Las evidencias son **salidas reales de los comandos** de ese día, copiadas como texto, y además
+> **capturas de pantalla fechadas** en [docs/capturas/](capturas/) (tomadas el 2026-12-09 ejecutando
+> los mismos comandos; la fecha y hora aparecen en la barra de título de cada captura).
 
 ---
 
@@ -27,8 +28,17 @@ $ git commit ...   (pre-commit instalado)
 ruff check...............................................................Passed
 ```
 
-- 📸 Captura: el agente responde el comando de pruebas (`poetry run pytest -q`) citando AGENTS.md.
-- 📸 Captura: diagrama de contenedores renderizado (vista previa Mermaid o mermaid.live).
+**Capturas (2026-12-09)**
+
+Entorno reproducible: Poetry 2.5.3, Python 3.13.1, `.venv` dentro del proyecto, dependencias
+principales y los commits por sesión.
+
+![Entorno Poetry y commits](capturas/s1-entorno.png)
+
+Diagramas de `docs/arquitectura.md` renderizados con Mermaid: C4 contexto, contenedores, componentes
+de la API, servidores MCP y modelo entidad-relación.
+
+![Diagramas C4 y ER renderizados](capturas/s1-arquitectura-c4-er.png)
 
 **Ejercicio 1.1 · Glosario:** agregado en AGENTS.md (pedido, ítem, stock, cliente, estado del pedido
 con sus transiciones `pendiente → pagado → entregado`, y `pendiente/pagado → anulado`).
@@ -81,8 +91,30 @@ $ poetry run pytest -q
 79 passed   (las 7 pruebas del taller + ejercicios + servidores MCP + RAG)
 ```
 
-- 📸 Captura: `/docs` con un pedido creado (201) y uno rechazado (409).
-- 📸 Captura: pantalla Streamlit creando un pedido y la sección "Mis pedidos".
+**Capturas (2026-12-09)**
+
+Base creada, `ruff` sin observaciones y las 79 pruebas en verde:
+
+![crear_db, ruff y pytest](capturas/s2-pruebas.png)
+
+`/docs` (Swagger) con los routers por contexto (catálogo, pedidos, clientes, sistema):
+
+![Swagger de la API](capturas/s2-api-docs.png)
+
+`POST /pedidos` desde `/docs`: pedido válido → **201** con el total calculado por la API (2 capuchinos
+= S/ 21):
+
+![POST /pedidos 201](capturas/s2-api-201.png)
+
+`POST /pedidos` con dos líneas de la misma torta (20 + 5, stock 20) → **409** "Stock insuficiente"
+(antes de la corrección de esta sesión devolvía 500):
+
+![POST /pedidos 409](capturas/s2-api-409.png)
+
+Pantalla Streamlit: catálogo, pedido creado desde el formulario (el stock del Espresso baja) y la
+sección **Mis pedidos** con el historial del cliente 1:
+
+![Streamlit con Mis pedidos](capturas/s2-streamlit-pedido.png)
 
 **Ejercicio 2.2 · Códigos HTTP y qué capa responde**
 
@@ -145,8 +177,12 @@ $ poetry run python scripts/probar_mcp.py http://127.0.0.1:8765/mcp contar_linea
 (log del servidor) INFO: 127.0.0.1 - "POST /mcp HTTP/1.1" 200 OK
 ```
 
-- 📸 Captura: `/mcp` en Claude Code mostrando `cafe-archivos ✔ connected`.
-- 📸 Captura: el agente resume la ADR-0001 con `cafe-archivos` y reporta "Acceso denegado" para `.env`.
+**Captura (2026-12-09)**
+
+Cliente de prueba contra `fs_server.py`: lista las 5 herramientas, lee `AGENTS.md` y **niega** `../`,
+`.env` y `data/`:
+
+![Servidor MCP de archivos](capturas/s3-mcp-archivos.png)
 
 **Ejercicio 3.2 · El protocolo por dentro:** la secuencia que ejecuta `probar_mcp.py` es
 `initialize` (cliente y servidor negocian versión y capacidades) → `notifications/initialized` →
@@ -221,6 +257,18 @@ permite `SQLITE_SELECT`, `SQLITE_READ` y `SQLITE_FUNCTION`. `WITH RECURSIVE` pid
 producto cartesiano de 10 copias de `productos` (8¹⁰ combinaciones) sí está permitido, y lo corta el
 handler a los 2 s (`interrupted`).
 
+**Capturas (2026-12-09)**
+
+Los tres ataques (escritura, dos sentencias, `WITH ... DELETE`) fallan, y los emails salen
+enmascarados:
+
+![Ataques al servidor de base de datos](capturas/s4-ataques.png)
+
+`crear_pedido` pasa por la API (201), la API rechaza la cantidad 500 (422) y la anulación de un pedido
+entregado (409). Todo queda en `logs/auditoria.jsonl`:
+
+![Escrituras vía API y auditoría](capturas/s4-escrituras-auditoria.png)
+
 **Errores y soluciones:**
 - `TestClient` + `httpx` en las pruebas: el cliente de prueba no admite `timeout`, así que se usaron
   wrappers que lo descartan.
@@ -257,7 +305,18 @@ cafe-db:       .../.venv/bin/python .../mcp_servers/db_server.py - ⏸ Pending a
 cafe-contexto: .../.venv/bin/python .../mcp_servers/rag_server.py - ⏸ Pending approval
 ```
 
-- 📸 Captura: `/mcp` con los 3 servidores ✔ después de aprobarlos en `claude`.
+**Capturas (2026-12-09)**
+
+Indexado (173 fragmentos), búsqueda híbrida, filtro `--tipo sql`, servidor `cafe-contexto` y la
+medición del ejercicio 5.1:
+
+![RAG: indexado, búsqueda y medición](capturas/s5-rag.png)
+
+Configuración generada para los 4 agentes y servidores registrados en Claude Code. Claude Code
+muestra "Pending approval" hasta que el usuario los aprueba la primera vez que abre `claude` en el
+repo; la demo de abajo se ejecutó con `--mcp-config .mcp.json`, que los carga directamente.
+
+![Configuración MCP](capturas/s5-config-mcp.png)
 
 **Ejercicio 5.1 · Medición (6 preguntas: 3 en español, 3 en inglés), y decisión del modelo**
 
@@ -306,7 +365,7 @@ conectado a los 3 servidores, hizo lo siguiente:
 Se revisó el diff antes de aceptarlo (commit `S5 demo: ...`). Tras reindexar, la búsqueda "endpoint de
 disponibilidad de un producto" devuelve el contrato `Disponibilidad` entre los 3 primeros resultados.
 
-- 📸 / 🎥 Opcional: grabar la demo (5 min o menos) repitiendo el prompt de `docs/demo/` en `claude`.
+- 🎥 Opcional: grabar la demo (5 min o menos) repitiendo el prompt de `docs/demo/` en `claude`.
 
 ---
 
@@ -319,5 +378,5 @@ disponibilidad de un producto" devuelve el contrato `Disponibilidad` entre los 3
 - [x] 3 servidores MCP: archivos, base de datos y contexto
 - [x] `scripts/configurar_mcp.py` y `scripts/probar_mcp.py`
 - [x] Sin secretos ni `data/`, `logs/`, `.chroma/` o configuración MCP en git
-- [x] Bitácora con las 5 sesiones (faltan las capturas 📸)
+- [x] Bitácora con las 5 sesiones y capturas fechadas en `docs/capturas/`
 - [x] Demo (transcripción en `docs/demo/`)
