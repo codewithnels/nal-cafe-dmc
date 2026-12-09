@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+data/*.db
+.chroma/
+logs/
+.env
+.env.*
+.mcp.json
+.gemini/
+.codex/
+.agents/mcp_config.json
+.claude/settings.local.json
+.DS_Store

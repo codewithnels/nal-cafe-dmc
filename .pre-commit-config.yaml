@@ -1,0 +1,10 @@
+# Ejercicio 1.6: ruff revisa el código antes de cada commit.
+# Instalar: poetry run pre-commit install
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff check
+        entry: poetry run ruff check
+        language: system
+        types: [python]
