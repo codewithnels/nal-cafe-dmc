@@ -40,6 +40,10 @@ de la API, servidores MCP y modelo entidad-relación.
 
 ![Diagramas C4 y ER renderizados](capturas/s1-arquitectura-c4-er.png)
 
+Claude Code (sesión interactiva) responde el comando de pruebas leyendo AGENTS.md, sin ejecutar nada:
+
+![El agente responde desde AGENTS.md](capturas/s1-agente-agents-md.png)
+
 **Ejercicio 1.1 · Glosario:** agregado en AGENTS.md (pedido, ítem, stock, cliente, estado del pedido
 con sus transiciones `pendiente → pagado → entregado`, y `pendiente/pagado → anulado`).
 
@@ -184,6 +188,11 @@ Cliente de prueba contra `fs_server.py`: lista las 5 herramientas, lee `AGENTS.m
 
 ![Servidor MCP de archivos](capturas/s3-mcp-archivos.png)
 
+Claude Code usando **solo** `cafe-archivos`: resume la ADR-0001 y, al intentar leer `.env`, la
+herramienta responde "Acceso denegado" ("1 failed"). El agente no ve nada del contenido:
+
+![El agente usa cafe-archivos y .env queda denegado](capturas/s3-agente-cafe-archivos.png)
+
 **Ejercicio 3.2 · El protocolo por dentro:** la secuencia que ejecuta `probar_mcp.py` es
 `initialize` (cliente y servidor negocian versión y capacidades) → `notifications/initialized` →
 `tools/list` (cada herramienta con su `inputSchema`, generado a partir de los tipos de Python, y su
@@ -312,11 +321,15 @@ medición del ejercicio 5.1:
 
 ![RAG: indexado, búsqueda y medición](capturas/s5-rag.png)
 
-Configuración generada para los 4 agentes y servidores registrados en Claude Code. Claude Code
-muestra "Pending approval" hasta que el usuario los aprueba la primera vez que abre `claude` en el
-repo; la demo de abajo se ejecutó con `--mcp-config .mcp.json`, que los carga directamente.
+Configuración generada para los 4 agentes. Tras confiar en la carpeta y aprobar los servidores del
+proyecto en `claude`, `claude mcp list` muestra los 3 como **✔ Connected**:
 
 ![Configuración MCP](capturas/s5-config-mcp.png)
+
+`/mcp` dentro de Claude Code: los 3 servidores del proyecto conectados (archivos 5 tools, contexto 1,
+base de datos 6):
+
+![/mcp con los 3 servidores](capturas/s5-mcp-conectados.png)
 
 **Ejercicio 5.1 · Medición (6 preguntas: 3 en español, 3 en inglés), y decisión del modelo**
 
